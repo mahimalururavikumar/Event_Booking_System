@@ -1,0 +1,39 @@
+import express, { Express } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { PrismaClient } from '@prisma/client';
+import { Clock } from './utils/clock';
+import { env } from './config/env';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+
+export interface AppDeps {
+  prisma: PrismaClient;
+  clock: Clock;
+  corsOrigin?: string;
+}
+
+/**
+ * Builds the configured Express application without binding a network port,
+ * enabling isolated integration testing with Supertest.
+ */
+export function createApp(deps: AppDeps): Express {
+  const app = express();
+
+  app.use(helmet());
+  app.use(cors({ origin: deps.corsOrigin ?? env.CORS_ORIGIN }));
+  app.use(express.json());
+
+  app.get('/api/health', async (_req, res, next) => {
+    try {
+      await deps.prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({ status: 'ok' });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
