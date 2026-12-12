@@ -21,3 +21,12 @@ Each entry follows the format: Question, Options, Recommended Default, Decision,
 - **Decision:** *(to be filled in by you)*
 - **Reason:** *(to be filled in by you)*
 
+## 3. Admin Account Creation
+- **Question:** How should `ADMIN` accounts be created?
+- **Options:**
+  1. Idempotent seed script (`prisma/seed.ts`, run via `npm run seed`) reading `ADMIN_EMAIL` and `ADMIN_PASSWORD` from environment variables; public registration always creates `USER`.
+  2. Public registration endpoint accepting an admin invite token or role flag.
+- **Recommended Default:** Option 1 (idempotent seed script only), because keeping public registration strictly `USER`-only eliminates privilege-escalation risk on public endpoints.
+- **Decision:** *(to be filled in by you)*
+- **Reason:** *(to be filled in by you)*
+
