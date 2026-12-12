@@ -9,6 +9,10 @@ import { PrismaUserRepository } from './repositories/userRepository';
 import { AuthService } from './services/authService';
 import { AuthController } from './controllers/authController';
 import { createAuthRoutes } from './routes/authRoutes';
+import { PrismaEventRepository } from './repositories/eventRepository';
+import { EventService } from './services/eventService';
+import { EventController } from './controllers/eventController';
+import { createEventRoutes } from './routes/eventRoutes';
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -40,6 +44,11 @@ export function createApp(deps: AppDeps): Express {
   const authService = new AuthService(userRepo);
   const authController = new AuthController(authService);
   app.use('/api/auth', createAuthRoutes(authController));
+
+  const eventRepo = new PrismaEventRepository(deps.prisma);
+  const eventService = new EventService(eventRepo);
+  const eventController = new EventController(eventService);
+  app.use('/api/events', createEventRoutes(eventController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
