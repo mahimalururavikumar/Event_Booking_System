@@ -12,3 +12,12 @@ Each entry follows the format: Question, Options, Recommended Default, Decision,
 - **Decision:** *(to be filled in by you)*
 - **Reason:** *(to be filled in by you)*
 
+## 2. Register Response Payload Shape
+- **Question:** What JSON shape should `POST /api/auth/register` return on `201 Created`?
+- **Options:**
+  1. `{ "user": { id, name, email, role } }` (wrapped in a `user` key, matching `{ token, user }` returned by login).
+  2. `{ id, name, email, role }` (flat user object at the top level).
+- **Recommended Default:** Option 1 (`{ "user": { id, name, email, role } }`), because it keeps the `user` object shape identical across register and login endpoints.
+- **Decision:** *(to be filled in by you)*
+- **Reason:** *(to be filled in by you)*
+

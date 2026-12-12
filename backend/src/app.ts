@@ -5,6 +5,10 @@ import { PrismaClient } from '@prisma/client';
 import { Clock } from './utils/clock';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { PrismaUserRepository } from './repositories/userRepository';
+import { AuthService } from './services/authService';
+import { AuthController } from './controllers/authController';
+import { createAuthRoutes } from './routes/authRoutes';
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -31,6 +35,11 @@ export function createApp(deps: AppDeps): Express {
       next(err);
     }
   });
+
+  const userRepo = new PrismaUserRepository(deps.prisma);
+  const authService = new AuthService(userRepo);
+  const authController = new AuthController(authService);
+  app.use('/api/auth', createAuthRoutes(authController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
