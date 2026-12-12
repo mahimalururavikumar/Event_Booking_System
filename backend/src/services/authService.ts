@@ -1,10 +1,16 @@
 import { Role } from '@prisma/client';
 import { UserRepository } from '../repositories/userRepository';
-import { ConflictError } from '../utils/errors';
-import { hashPassword } from '../utils/password';
+import { ConflictError, UnauthorizedError } from '../utils/errors';
+import { signAccessToken } from '../utils/jwt';
+import { hashPassword, verifyPassword } from '../utils/password';
 
 export interface RegisterInput {
   name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginInput {
   email: string;
   password: string;
 }
@@ -14,6 +20,11 @@ export interface PublicUser {
   name: string;
   email: string;
   role: Role;
+}
+
+export interface LoginResult {
+  token: string;
+  user: PublicUser;
 }
 
 export class AuthService {
@@ -46,6 +57,31 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
+    };
+  }
+
+  /**
+   * Authenticates a user by email and password and issues a signed JWT.
+   * Uses an identical 401 message for unknown emails and wrong passwords.
+   */
+  async login(input: LoginInput): Promise<LoginResult> {
+    const email = input.email.trim().toLowerCase();
+    const user = await this.userRepo.findByEmail(email);
+
+    if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    const token = signAccessToken({ sub: user.id, role: user.role });
+
+    return {
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
     };
   }
 }
