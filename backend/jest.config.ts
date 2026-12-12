@@ -7,6 +7,7 @@ const hasServicesDir = fs.existsSync(path.resolve(__dirname, 'src/services'));
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
+  maxWorkers: 1,
   transform: {
     '^.+\\.tsx?$': [
       'ts-jest',
