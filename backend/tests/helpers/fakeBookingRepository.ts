@@ -6,7 +6,7 @@ import {
   BookingWithEventRecord,
   CreateBookingInput,
 } from '../../src/repositories/bookingRepository';
-import { ValidationError } from '../../src/utils/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../../src/utils/errors';
 import { FakeEventRepository } from './fakeEventRepository';
 
 export class FakeBookingRepository implements BookingRepository {
@@ -64,6 +64,50 @@ export class FakeBookingRepository implements BookingRepository {
       }
     }
     return results;
+  }
+
+  async findByIdWithEvent(id: string): Promise<BookingWithEventRecord | null> {
+    const booking = this.bookings.find((b) => b.id === id);
+    if (!booking) return null;
+    const event = await this.eventRepo.findById(booking.eventId);
+    if (!event) return null;
+    return {
+      ...booking,
+      pricePerTicket: new Prisma.Decimal(booking.pricePerTicket),
+      totalPrice: new Prisma.Decimal(booking.totalPrice),
+      event: {
+        id: event.id,
+        code: event.code,
+        name: event.name,
+        venue: event.venue,
+        dateTime: new Date(event.dateTime),
+      },
+    };
+  }
+
+  async cancelBookingAndReturnSeats(
+    bookingId: string,
+    eventId: string,
+    tickets: number,
+    cancelledAt: Date,
+  ): Promise<BookingRecord> {
+    const booking = this.bookings.find((b) => b.id === bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND');
+    }
+    if (booking.status !== 'CONFIRMED') {
+      throw new ConflictError('Booking is already cancelled', 'ALREADY_CANCELLED');
+    }
+
+    booking.status = 'CANCELLED';
+    booking.cancelledAt = new Date(cancelledAt);
+    await this.eventRepo.addSeats(eventId, tickets);
+
+    return {
+      ...booking,
+      pricePerTicket: new Prisma.Decimal(booking.pricePerTicket),
+      totalPrice: new Prisma.Decimal(booking.totalPrice),
+    };
   }
 
   markCancelled(bookingId: string, cancelledAt: Date): void {

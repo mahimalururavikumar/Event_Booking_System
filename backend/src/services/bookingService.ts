@@ -2,7 +2,7 @@ import { BookingStatus } from '@prisma/client';
 import { BookingRecord, BookingRepository } from '../repositories/bookingRepository';
 import { EventRepository } from '../repositories/eventRepository';
 import { Clock } from '../utils/clock';
-import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors';
 
 export interface BookingDTO {
   id: string;
@@ -110,5 +110,40 @@ export class BookingService {
         dateTime: row.event.dateTime.toISOString(),
       },
     }));
+  }
+
+  /**
+   * Cancels an owned confirmed booking before the event starts and returns seats.
+   * Check order: exists -> owner -> not already cancelled -> event not started.
+   */
+  async cancel(userId: string, bookingId: string): Promise<BookingDTO> {
+    const booking = await this.bookingRepo.findByIdWithEvent(bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND');
+    }
+
+    if (booking.userId !== userId) {
+      throw new ForbiddenError('You can only cancel your own booking', 'FORBIDDEN');
+    }
+
+    if (booking.status === 'CANCELLED') {
+      throw new ConflictError('Booking is already cancelled', 'ALREADY_CANCELLED');
+    }
+
+    const now = this.clock.now();
+    if (!canCancelBooking(booking.status, booking.event.dateTime, now)) {
+      throw new ConflictError(
+        'Cannot cancel booking after event has started',
+        'EVENT_ALREADY_STARTED',
+      );
+    }
+
+    const cancelled = await this.bookingRepo.cancelBookingAndReturnSeats(
+      bookingId,
+      booking.eventId,
+      booking.tickets,
+      now,
+    );
+    return toBookingDTO(cancelled);
   }
 }
