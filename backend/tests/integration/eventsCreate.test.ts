@@ -118,4 +118,53 @@ describe('POST /api/events', () => {
     expect(missingRes.status).toBe(400);
     expect(missingRes.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('rejects duplicate event code (exact, case, and whitespace variants) with 409 EVENT_CODE_EXISTS', async () => {
+    const app = createApp({ prisma, clock: new SystemClock() });
+    const { token } = await seedAndLoginAdmin(app, prisma);
+
+    const first = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validPayload, code: 'ROCK-101' });
+    expect(first.status).toBe(201);
+
+    for (const dupCode of ['ROCK-101', 'rock-101', '  rOcK-101  ']) {
+      const dupRes = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...validPayload, code: dupCode });
+
+      expect(dupRes.status).toBe(409);
+      expect(dupRes.body.error.code).toBe('EVENT_CODE_EXISTS');
+    }
+
+    const prefixRes = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...validPayload, code: 'ROCK-101-VIP' });
+    expect(prefixRes.status).toBe(201);
+  });
+
+  it('maps database unique-constraint violation on concurrent duplicate code to 409 EVENT_CODE_EXISTS', async () => {
+    const app = createApp({ prisma, clock: new SystemClock() });
+    const { token } = await seedAndLoginAdmin(app, prisma);
+
+    const [r1, r2] = await Promise.all([
+      request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...validPayload, code: 'RACE-1' }),
+      request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ ...validPayload, code: 'race-1' }),
+    ]);
+
+    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+
+    const conflictRes = r1.status === 409 ? r1 : r2;
+    expect(conflictRes.body.error.code).toBe('EVENT_CODE_EXISTS');
+  });
 });
