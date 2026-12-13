@@ -295,4 +295,31 @@ describe('EventService', () => {
       });
     });
   });
+
+  describe('addSeats', () => {
+    it('increments seatsAvailable atomically and throws 404/400 on missing event or invalid seats', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      const created = await eventService.create({
+        ...baseInput,
+        code: 'SEATS-1',
+        seatsAvailable: 0,
+      });
+
+      const updated = await eventService.addSeats(created.id, 50);
+      expect(updated.seatsAvailable).toBe(50);
+
+      await expect(eventService.addSeats('missing-id', 10)).rejects.toMatchObject({
+        statusCode: 404,
+      });
+
+      for (const badSeats of [0, -5, 1.5]) {
+        await expect(eventService.addSeats(created.id, badSeats)).rejects.toMatchObject({
+          statusCode: 400,
+        });
+      }
+    });
+  });
 });
