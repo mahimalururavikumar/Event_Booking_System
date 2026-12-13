@@ -226,4 +226,50 @@ describe('EventService', () => {
       expect(results).toEqual([]);
     });
   });
+
+  describe('update', () => {
+    it('updates provided fields and allows keeping the event own code (case-insensitive)', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      const created = await eventService.create({ ...baseInput, code: 'CONF-2026' });
+
+      const updated = await eventService.update(created.id, {
+        code: '  conf-2026  ',
+        name: 'Updated Summit',
+        price: 125.5,
+      });
+
+      expect(updated).toEqual({
+        ...created,
+        name: 'Updated Summit',
+        price: 125.5,
+      });
+    });
+
+    it('rejects updating to a code already used by another event with 409 EVENT_CODE_EXISTS', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      const first = await eventService.create({ ...baseInput, code: 'CONF-1' });
+      await eventService.create({ ...baseInput, code: 'CONF-2' });
+
+      await expect(eventService.update(first.id, { code: ' conf-2 ' })).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'EVENT_CODE_EXISTS',
+      });
+    });
+
+    it('throws NotFoundError when updating a non-existent event id', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      await expect(eventService.update('missing-id', { name: 'New Name' })).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    });
+  });
 });
