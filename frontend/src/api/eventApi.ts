@@ -47,3 +47,45 @@ export async function searchEvents(filters: EventFilterValues): Promise<EventIte
   const res = await apiRequest<{ events: EventItem[] }>(`/events/search?${params.toString()}`);
   return res.events;
 }
+
+export interface CreateEventPayload {
+  code: string;
+  name: string;
+  venue: string;
+  category: string;
+  dateTime: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+export type UpdateEventPayload = Partial<Omit<CreateEventPayload, 'seatsAvailable'>>;
+
+export async function createEventApi(payload: CreateEventPayload): Promise<EventItem> {
+  const res = await apiRequest<{ event: EventItem }>('/events', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return res.event;
+}
+
+export async function updateEventApi(id: string, payload: UpdateEventPayload): Promise<EventItem> {
+  const res = await apiRequest<{ event: EventItem }>(`/events/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return res.event;
+}
+
+export async function deleteEventApi(id: string): Promise<void> {
+  await apiRequest<void>(`/events/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function addSeatsApi(id: string, seats: number): Promise<EventItem> {
+  const res = await apiRequest<{ event: EventItem }>(`/events/${id}/add-seats`, {
+    method: 'POST',
+    body: JSON.stringify({ seats }),
+  });
+  return res.event;
+}

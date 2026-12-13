@@ -25,3 +25,18 @@ export function isEventStarted(dateTimeIso: string, nowMs: number = Date.now()):
 export function isEventSoldOut(seatsAvailable: number): boolean {
   return seatsAvailable <= 0;
 }
+
+export function toDateTimeLocalValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function localDateTimeToIsoUtc(localValue: string): string {
+  const d = new Date(localValue);
+  if (Number.isNaN(d.getTime())) {
+    throw new Error('Invalid date & time');
+  }
+  return d.toISOString();
+}
