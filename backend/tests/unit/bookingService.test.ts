@@ -256,4 +256,107 @@ describe('BookingService', () => {
       expect(await bookingService.listMyBookings('user-empty')).toEqual([]);
     });
   });
+
+  describe('cancel', () => {
+    it('cancels an owned confirmed booking before start, sets cancelledAt from Clock, and returns seats', async () => {
+      const { clock, eventService, bookingService, eventRepo } = setup('2026-12-20T10:00:00.000Z');
+      const event = await eventService.create({
+        code: 'CAN-1',
+        name: 'Show',
+        venue: 'Hall',
+        category: 'concert',
+        dateTime: '2026-12-20T12:00:00.000Z',
+        price: 40,
+        seatsAvailable: 10,
+      });
+
+      const booked = await bookingService.book('user-1', event.id, 4);
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(6);
+
+      clock.set('2026-12-20T11:59:59.000Z'); // 1s before start
+      const cancelled = await bookingService.cancel('user-1', booked.id);
+
+      expect(cancelled).toMatchObject({
+        id: booked.id,
+        status: 'CANCELLED',
+        cancelledAt: '2026-12-20T11:59:59.000Z',
+      });
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(10);
+
+      // Cancel then book again keeps seat counts accurate
+      const rebooked = await bookingService.book('user-1', event.id, 3);
+      expect(rebooked.status).toBe('CONFIRMED');
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(7);
+    });
+
+    it('rejects unknown booking id with 404 and non-owner with 403 leaving state unchanged', async () => {
+      const { eventService, bookingService, eventRepo } = setup('2026-12-20T10:00:00.000Z');
+      const event = await eventService.create({
+        code: 'CAN-2',
+        name: 'Show',
+        venue: 'Hall',
+        category: 'concert',
+        dateTime: '2026-12-25T12:00:00.000Z',
+        price: 40,
+        seatsAvailable: 10,
+      });
+
+      const booked = await bookingService.book('user-1', event.id, 3);
+
+      await expect(bookingService.cancel('user-1', 'missing-booking')).rejects.toMatchObject({
+        statusCode: 404,
+      });
+      await expect(bookingService.cancel('user-2', booked.id)).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(7);
+    });
+
+    it('enforces check order: owner -> not already cancelled (409) -> event not started (409)', async () => {
+      const { clock, eventService, bookingService, eventRepo } = setup('2026-12-20T10:00:00.000Z');
+      const event = await eventService.create({
+        code: 'CAN-3',
+        name: 'Show',
+        venue: 'Hall',
+        category: 'concert',
+        dateTime: '2026-12-20T12:00:00.000Z',
+        price: 40,
+        seatsAvailable: 10,
+      });
+
+      const b1 = await bookingService.book('user-1', event.id, 2);
+      const b2 = await bookingService.book('user-1', event.id, 3);
+
+      await bookingService.cancel('user-1', b1.id);
+      // Cancelling b1 twice -> 409 ALREADY_CANCELLED and seats NOT returned twice
+      await expect(bookingService.cancel('user-1', b1.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'ALREADY_CANCELLED',
+      });
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(7);
+
+      // Even after event starts, already-cancelled b1 still hits ALREADY_CANCELLED before EVENT_ALREADY_STARTED,
+      // and non-owner still hits 403 before 409!
+      clock.set('2026-12-20T12:00:00.000Z'); // exact start time boundary
+      await expect(bookingService.cancel('other-user', b1.id)).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      await expect(bookingService.cancel('user-1', b1.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'ALREADY_CANCELLED',
+      });
+
+      // Active b2 at exact start time (and after) -> 409 EVENT_ALREADY_STARTED, seats unchanged
+      await expect(bookingService.cancel('user-1', b2.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'EVENT_ALREADY_STARTED',
+      });
+      clock.advanceMs(1000);
+      await expect(bookingService.cancel('user-1', b2.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'EVENT_ALREADY_STARTED',
+      });
+      expect((await eventRepo.findById(event.id))!.seatsAvailable).toBe(7);
+    });
+  });
 });
