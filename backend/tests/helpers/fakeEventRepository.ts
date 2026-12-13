@@ -4,6 +4,7 @@ import {
   CreateEventInput,
   EventRecord,
   EventRepository,
+  EventSearchFilters,
 } from '../../src/repositories/eventRepository';
 import { ConflictError } from '../../src/utils/errors';
 
@@ -18,6 +19,30 @@ export class FakeEventRepository implements EventRepository {
   async findUpcoming(now: Date): Promise<EventRecord[]> {
     return this.events
       .filter((e) => e.dateTime.getTime() > now.getTime())
+      .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
+      .map((e) => ({ ...e, price: new Prisma.Decimal(e.price) }));
+  }
+
+  async search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]> {
+    return this.events
+      .filter((e) => {
+        if (e.dateTime.getTime() <= now.getTime()) return false;
+        if (filters.name && !e.name.toLowerCase().includes(filters.name.toLowerCase())) {
+          return false;
+        }
+        if (filters.venue && !e.venue.toLowerCase().includes(filters.venue.toLowerCase())) {
+          return false;
+        }
+        if (filters.category && e.category.toLowerCase() !== filters.category.toLowerCase()) {
+          return false;
+        }
+        if (filters.from && e.dateTime.getTime() < filters.from.getTime()) return false;
+        if (filters.to && e.dateTime.getTime() > filters.to.getTime()) return false;
+        const priceNum = e.price.toNumber();
+        if (filters.minPrice !== undefined && priceNum < filters.minPrice) return false;
+        if (filters.maxPrice !== undefined && priceNum > filters.maxPrice) return false;
+        return true;
+      })
       .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
       .map((e) => ({ ...e, price: new Prisma.Decimal(e.price) }));
   }

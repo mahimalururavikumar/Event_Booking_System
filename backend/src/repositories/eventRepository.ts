@@ -22,9 +22,20 @@ export interface CreateEventInput {
   seatsAvailable: number;
 }
 
+export interface EventSearchFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  from?: Date;
+  to?: Date;
+  minPrice?: number;
+  maxPrice?: number;
+}
+
 export interface EventRepository {
   findByCode(code: string): Promise<EventRecord | null>;
   findUpcoming(now: Date): Promise<EventRecord[]>;
+  search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]>;
   create(data: CreateEventInput): Promise<EventRecord>;
 }
 
@@ -52,6 +63,38 @@ export class PrismaEventRepository implements EventRepository {
   async findUpcoming(now: Date): Promise<EventRecord[]> {
     return this.prisma.event.findMany({
       where: { dateTime: { gt: now } },
+      orderBy: { dateTime: 'asc' },
+      select: eventSelect,
+    });
+  }
+
+  async search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]> {
+    const conditions: Prisma.EventWhereInput[] = [{ dateTime: { gt: now } }];
+
+    if (filters.name) {
+      conditions.push({ name: { contains: filters.name, mode: 'insensitive' } });
+    }
+    if (filters.venue) {
+      conditions.push({ venue: { contains: filters.venue, mode: 'insensitive' } });
+    }
+    if (filters.category) {
+      conditions.push({ category: { equals: filters.category, mode: 'insensitive' } });
+    }
+    if (filters.from) {
+      conditions.push({ dateTime: { gte: filters.from } });
+    }
+    if (filters.to) {
+      conditions.push({ dateTime: { lte: filters.to } });
+    }
+    if (filters.minPrice !== undefined) {
+      conditions.push({ price: { gte: new Prisma.Decimal(filters.minPrice) } });
+    }
+    if (filters.maxPrice !== undefined) {
+      conditions.push({ price: { lte: new Prisma.Decimal(filters.maxPrice) } });
+    }
+
+    return this.prisma.event.findMany({
+      where: { AND: conditions },
       orderBy: { dateTime: 'asc' },
       select: eventSelect,
     });

@@ -28,7 +28,7 @@ export function validate(schemas: ValidationSchemas) {
           });
         }
       } else if (target === 'query') {
-        Object.assign(req.query, parsed.data);
+        req.validatedQuery = parsed.data;
       } else {
         req[target] = parsed.data as Record<string, string>;
       }

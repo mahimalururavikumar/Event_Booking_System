@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { EventRecord, EventRepository } from '../repositories/eventRepository';
+import { EventRecord, EventRepository, EventSearchFilters } from '../repositories/eventRepository';
 import { Clock } from '../utils/clock';
 import { ConflictError } from '../utils/errors';
 
@@ -48,6 +48,20 @@ export class EventService {
    */
   async listUpcoming(): Promise<EventDTO[]> {
     const events = await this.eventRepo.findUpcoming(this.clock.now());
+    return events.map(toEventDTO);
+  }
+
+  /**
+   * Searches upcoming events matching all provided filters, ordered ascending by dateTime.
+   */
+  async search(filters: EventSearchFilters): Promise<EventDTO[]> {
+    const normalized: EventSearchFilters = {
+      ...filters,
+      name: filters.name?.trim() || undefined,
+      venue: filters.venue?.trim() || undefined,
+      category: filters.category?.trim().toLowerCase() || undefined,
+    };
+    const events = await this.eventRepo.search(normalized, this.clock.now());
     return events.map(toEventDTO);
   }
 

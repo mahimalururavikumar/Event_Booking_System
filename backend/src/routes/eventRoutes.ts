@@ -3,7 +3,7 @@ import { EventController } from '../controllers/eventController';
 import { authenticate } from '../middleware/authenticate';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { validate } from '../middleware/validate';
-import { createEventSchema } from '../validators/eventSchemas';
+import { createEventSchema, searchEventsQuerySchema } from '../validators/eventSchemas';
 
 export function createEventRoutes(eventController: EventController): Router {
   const router = Router();
@@ -11,6 +11,8 @@ export function createEventRoutes(eventController: EventController): Router {
   router.use(authenticate);
 
   router.get('/', eventController.listUpcoming);
+  // Registered before any /:id routes so 'search' is never treated as an event id.
+  router.get('/search', validate({ query: searchEventsQuerySchema }), eventController.search);
   router.post('/', requireAdmin, validate({ body: createEventSchema }), eventController.create);
 
   return router;
