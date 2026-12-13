@@ -41,6 +41,7 @@ export interface EventRepository {
   search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]>;
   create(data: CreateEventInput): Promise<EventRecord>;
   update(id: string, data: UpdateEventInput): Promise<EventRecord>;
+  delete(id: string): Promise<void>;
 }
 
 const eventSelect = {
@@ -147,5 +148,9 @@ export class PrismaEventRepository implements EventRepository {
     } catch (err) {
       this.handleUniqueCodeError(err);
     }
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.prisma.event.delete({ where: { id } });
   }
 }

@@ -25,6 +25,12 @@ export function createEventRoutes(eventController: EventController): Router {
     validate({ params: eventIdParamSchema, body: updateEventSchema }),
     eventController.update,
   );
+  router.delete(
+    '/:id',
+    requireAdmin,
+    validate({ params: eventIdParamSchema }),
+    eventController.delete,
+  );
 
   return router;
 }

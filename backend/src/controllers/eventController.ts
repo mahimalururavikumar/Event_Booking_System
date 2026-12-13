@@ -44,4 +44,14 @@ export class EventController {
       next(err);
     }
   };
+
+  delete = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const id = String(req.params.id);
+      await this.eventService.delete(id);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  };
 }

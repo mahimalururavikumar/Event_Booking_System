@@ -30,3 +30,12 @@ Each entry follows the format: Question, Options, Recommended Default, Decision,
 - **Decision:** *(to be filled in by you)*
 - **Reason:** *(to be filled in by you)*
 
+## 4. Deleting an Event That Has Bookings
+- **Question:** What should `DELETE /api/events/:id` do if bookings already exist for that event?
+- **Options:**
+  1. Reject deletion with `409 Conflict` (`EVENT_HAS_BOOKINGS`) so historical booking/price records are preserved.
+  2. Cascade-delete or soft-delete the event and all associated bookings.
+- **Recommended Default:** Option 1 (`409 EVENT_HAS_BOOKINGS`), because deleting an event with bookings destroys users' booking history and audit trails.
+- **Decision:** *(to be filled in by you)*
+- **Reason:** *(to be filled in by you)*
+

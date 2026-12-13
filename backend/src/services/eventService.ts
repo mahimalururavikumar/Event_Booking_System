@@ -133,6 +133,18 @@ export class EventService {
   }
 
   /**
+   * Deletes an event by id, throwing NotFoundError if it does not exist.
+   */
+  async delete(id: string): Promise<void> {
+    const existing = await this.eventRepo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    await this.eventRepo.delete(id);
+  }
+
+  /**
    * Ensures no other event uses the normalized code (reusable by create and update).
    */
   protected async ensureUniqueCode(code: string, excludeEventId?: string): Promise<void> {

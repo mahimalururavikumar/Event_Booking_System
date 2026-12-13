@@ -96,6 +96,14 @@ export class FakeEventRepository implements EventRepository {
     return { ...updated, price: new Prisma.Decimal(updated.price) };
   }
 
+  async delete(id: string): Promise<void> {
+    const idx = this.events.findIndex((e) => e.id === id);
+    if (idx === -1) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    this.events.splice(idx, 1);
+  }
+
   getAll(): EventRecord[] {
     return this.events.map((e) => ({ ...e, price: new Prisma.Decimal(e.price) }));
   }
