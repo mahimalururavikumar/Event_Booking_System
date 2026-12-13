@@ -35,8 +35,8 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      navigate('/', { replace: true });
+      const user = await login(email.trim(), password);
+      navigate(user.role === 'ADMIN' ? '/admin' : '/', { replace: true });
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Unable to sign in');
     } finally {

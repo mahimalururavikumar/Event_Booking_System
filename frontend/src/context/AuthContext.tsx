@@ -29,12 +29,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [logout]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string): Promise<User> => {
     const res = await loginApi(email, password);
     localStorage.setItem(AUTH_TOKEN_KEY, res.token);
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(res.user));
     setToken(res.token);
     setUser(res.user);
+    return res.user;
   }, []);
 
   const register = useCallback(async (name: string, email: string, password: string) => {

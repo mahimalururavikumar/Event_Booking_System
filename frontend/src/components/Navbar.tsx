@@ -22,7 +22,7 @@ export function Navbar() {
         className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6"
       >
         <Link
-          to="/"
+          to={isAdmin ? '/admin' : '/'}
           className="text-lg font-bold tracking-tight text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
           EventHub
@@ -30,12 +30,16 @@ export function Navbar() {
 
         {isAuthenticated ? (
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
-            <NavLink to="/" end className={linkClass}>
-              Events
-            </NavLink>
-            <NavLink to="/bookings" className={linkClass}>
-              My Bookings
-            </NavLink>
+            {!isAdmin && (
+              <>
+                <NavLink to="/" end className={linkClass}>
+                  Events
+                </NavLink>
+                <NavLink to="/bookings" className={linkClass}>
+                  My Bookings
+                </NavLink>
+              </>
+            )}
             {isAdmin && (
               <NavLink to="/admin" className={linkClass}>
                 Admin
