@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { cancelBookingApi, fetchMyBookingsApi } from '../api/bookingApi';
 import { BookingCard } from '../components/BookingCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Spinner } from '../components/Spinner';
+import { SkeletonList } from '../components/SkeletonList';
 import { Toast, type ToastMessage } from '../components/Toast';
 import type { MyBooking } from '../types';
 
@@ -13,7 +13,7 @@ export function MyBookingsPage() {
   const [pendingCancel, setPendingCancel] = useState<MyBooking | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const loadBookings = useCallback(async () => {
+  const reloadBookings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -27,8 +27,21 @@ export function MyBookingsPage() {
   }, []);
 
   useEffect(() => {
-    void loadBookings();
-  }, [loadBookings]);
+    let active = true;
+    fetchMyBookingsApi()
+      .then((data) => {
+        if (active) setBookings(data);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load bookings');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleConfirmCancel = async () => {
     if (!pendingCancel) return;
@@ -40,7 +53,7 @@ export function MyBookingsPage() {
       type: 'success',
       text: `Cancelled booking for ${eventName}.`,
     });
-    await loadBookings();
+    await reloadBookings();
   };
 
   return (
@@ -52,7 +65,7 @@ export function MyBookingsPage() {
         </p>
       </div>
 
-      {loading && <Spinner label="Loading bookings..." />}
+      {loading && <SkeletonList count={3} layout="stack" testId="bookings-skeleton" />}
 
       {!loading && error && (
         <div
@@ -62,7 +75,7 @@ export function MyBookingsPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => void loadBookings()}
+            onClick={() => void reloadBookings()}
             className="rounded-md border border-rose-300 bg-white px-3 py-1 font-medium text-rose-800 hover:bg-rose-100"
           >
             Retry

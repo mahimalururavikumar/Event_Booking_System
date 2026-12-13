@@ -169,7 +169,8 @@ describe('Frontend scaffold, auth, and routing', () => {
     await expect(apiRequest('/events')).rejects.toThrow(/token expired/i);
 
     const [, init] = fetchSpy.mock.calls[0];
-    expect((init?.headers as Record<string, string>)['Authorization']).toBe(
+    expect(init?.headers).toBeDefined();
+    expect((init!.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer expired-token',
     );
     expect(onUnauthorized).toHaveBeenCalledTimes(1);

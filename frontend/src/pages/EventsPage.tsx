@@ -9,7 +9,7 @@ import {
 import { BookDialog } from '../components/BookDialog';
 import { EventCard } from '../components/EventCard';
 import { EventFilters } from '../components/EventFilters';
-import { Spinner } from '../components/Spinner';
+import { SkeletonList } from '../components/SkeletonList';
 import { Toast, type ToastMessage } from '../components/Toast';
 import type { EventItem } from '../types';
 
@@ -75,7 +75,7 @@ export function EventsPage() {
         onClear={() => setFilters(emptyEventFilters)}
       />
 
-      {loading && <Spinner label="Loading events..." />}
+      {loading && <SkeletonList count={6} layout="grid" testId="events-skeleton" />}
 
       {!loading && error && (
         <div

@@ -51,6 +51,9 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
     >
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
         <h2 id="confirm-dialog-title" className="text-lg font-bold text-slate-900">

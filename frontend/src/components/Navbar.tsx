@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 export function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
@@ -11,7 +11,7 @@ export function Navbar() {
   };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium transition ${
+    `rounded-md px-2.5 py-1.5 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:px-3 ${
       isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`;
 
@@ -19,14 +19,17 @@ export function Navbar() {
     <header className="border-b border-slate-200 bg-white">
       <nav
         aria-label="Main navigation"
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
+        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6"
       >
-        <Link to="/" className="text-lg font-bold tracking-tight text-indigo-600">
+        <Link
+          to="/"
+          className="text-lg font-bold tracking-tight text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
           EventHub
         </Link>
 
         {isAuthenticated ? (
-          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
             <NavLink to="/" end className={linkClass}>
               Events
             </NavLink>
@@ -42,7 +45,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="rounded-md border border-slate-300 px-2.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:px-3"
             >
               Logout
             </button>
@@ -54,7 +57,7 @@ export function Navbar() {
             </NavLink>
             <NavLink
               to="/register"
-              className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-700"
+              className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               Register
             </NavLink>

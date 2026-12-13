@@ -11,7 +11,7 @@ import {
 import { AddSeatsForm } from '../components/AddSeatsForm';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EventForm } from '../components/EventForm';
-import { Spinner } from '../components/Spinner';
+import { SkeletonList } from '../components/SkeletonList';
 import { Toast, type ToastMessage } from '../components/Toast';
 import type { EventItem } from '../types';
 import { formatDateTime, formatPrice } from '../utils/format';
@@ -24,7 +24,7 @@ export function AdminPage() {
   const [deletingEvent, setDeletingEvent] = useState<EventItem | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  const loadEvents = useCallback(async () => {
+  const reloadEvents = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -38,13 +38,37 @@ export function AdminPage() {
   }, []);
 
   useEffect(() => {
-    void loadEvents();
-  }, [loadEvents]);
+    let active = true;
+    fetchUpcomingEvents()
+      .then((data) => {
+        if (active) setEvents(data);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load events');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!editingEvent) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditingEvent(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingEvent]);
 
   const handleCreate = async (payload: CreateEventPayload) => {
     const created = await createEventApi(payload);
     setToast({ id: Date.now(), type: 'success', text: `Created ${created.name}.` });
-    await loadEvents();
+    await reloadEvents();
   };
 
   const handleUpdate = async (payload: UpdateEventPayload) => {
@@ -52,7 +76,7 @@ export function AdminPage() {
     const updated = await updateEventApi(editingEvent.id, payload);
     setEditingEvent(null);
     setToast({ id: Date.now(), type: 'success', text: `Updated ${updated.name}.` });
-    await loadEvents();
+    await reloadEvents();
   };
 
   const handleDelete = async () => {
@@ -61,7 +85,7 @@ export function AdminPage() {
     await deleteEventApi(deletingEvent.id);
     setDeletingEvent(null);
     setToast({ id: Date.now(), type: 'success', text: `Deleted ${name}.` });
-    await loadEvents();
+    await reloadEvents();
   };
 
   const handleAddSeats = async (event: EventItem, seats: number) => {
@@ -71,7 +95,7 @@ export function AdminPage() {
       type: 'success',
       text: `Added ${seats} seats to ${updated.name} (${updated.seatsAvailable} available).`,
     });
-    await loadEvents();
+    await reloadEvents();
   };
 
   return (
@@ -83,7 +107,7 @@ export function AdminPage() {
         </p>
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="mb-4 text-lg font-semibold text-slate-900">Create new event</h2>
         <EventForm mode="create" onSubmit={handleCreate} />
       </section>
@@ -91,17 +115,17 @@ export function AdminPage() {
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-slate-900">Manage upcoming events</h2>
 
-        {loading && <Spinner label="Loading events..." />}
+        {loading && <SkeletonList count={3} layout="stack" testId="admin-skeleton" />}
 
         {!loading && error && (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
           >
             <span>{error}</span>
             <button
               type="button"
-              onClick={() => void loadEvents()}
+              onClick={() => void reloadEvents()}
               className="rounded-md border border-rose-300 bg-white px-3 py-1 font-medium text-rose-800"
             >
               Retry
@@ -122,7 +146,7 @@ export function AdminPage() {
                 key={event.id}
                 className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center"
               >
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
                       {event.code}
@@ -131,7 +155,7 @@ export function AdminPage() {
                       {event.category}
                     </span>
                   </div>
-                  <h3 className="text-base font-semibold text-slate-900">{event.name}</h3>
+                  <h3 className="truncate text-base font-semibold text-slate-900">{event.name}</h3>
                   <p className="text-sm text-slate-600">
                     {event.venue} · {formatDateTime(event.dateTime)} · {formatPrice(event.price)} ·{' '}
                     <span className="font-medium text-slate-800">
@@ -148,14 +172,14 @@ export function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setEditingEvent(event)}
-                    className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                    className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeletingEvent(event)}
-                    className="rounded-md border border-rose-300 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50"
+                    className="rounded-md border border-rose-300 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
                     Delete
                   </button>
@@ -172,6 +196,9 @@ export function AdminPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-event-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingEvent(null);
+          }}
         >
           <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <h2 id="edit-event-title" className="mb-4 text-lg font-bold text-slate-900">
