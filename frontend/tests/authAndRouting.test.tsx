@@ -153,6 +153,45 @@ describe('Frontend scaffold, auth, and routing', () => {
 
     expect(await screen.findByRole('link', { name: /admin/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /admin/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /my bookings/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /eventhub/i })).toHaveAttribute('href', '/admin');
+  });
+
+  it('redirects ADMIN to /admin on login and when visiting / or /bookings', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/login')) {
+        return jsonResponse({
+          token: 'jwt-admin-token',
+          user: { id: 'a1', name: 'Admin', email: 'admin@example.com', role: 'ADMIN' },
+        });
+      }
+      return jsonResponse({ events: [] });
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/login']}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await user.type(screen.getByLabelText(/email/i), 'admin@example.com');
+    await user.type(screen.getByLabelText(/password/i), 'AdminSecret1');
+    await user.click(screen.getByRole('button', { name: /sign in/i }));
+
+    expect(await screen.findByRole('heading', { name: /admin console/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^events$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /my bookings/i })).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/bookings']}>
+        <App />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { name: /admin console/i })).toBeInTheDocument();
   });
 
   it('attaches Authorization Bearer header and triggers logout callback on 401', async () => {

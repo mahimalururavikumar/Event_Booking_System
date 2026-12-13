@@ -66,7 +66,7 @@ describe('UX polish, accessibility, and keyboard interaction', () => {
 
   it('closes BookDialog and Admin Edit dialog with Escape key', async () => {
     const user = userEvent.setup();
-    loginAs('ADMIN');
+    loginAs('USER');
 
     const futureIso = new Date(Date.now() + 86_400_000).toISOString();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
@@ -100,6 +100,7 @@ describe('UX polish, accessibility, and keyboard interaction', () => {
     });
     unmount();
 
+    loginAs('ADMIN');
     render(
       <MemoryRouter initialEntries={['/admin']}>
         <App />
