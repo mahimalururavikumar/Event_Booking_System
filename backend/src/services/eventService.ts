@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { EventRecord, EventRepository } from '../repositories/eventRepository';
+import { Clock } from '../utils/clock';
 import { ConflictError } from '../utils/errors';
 
 export interface CreateEventDto {
@@ -37,7 +38,18 @@ export function toEventDTO(record: EventRecord): EventDTO {
 }
 
 export class EventService {
-  constructor(private readonly eventRepo: EventRepository) {}
+  constructor(
+    private readonly eventRepo: EventRepository,
+    private readonly clock: Clock,
+  ) {}
+
+  /**
+   * Lists upcoming events (dateTime > now) ordered by start date ascending.
+   */
+  async listUpcoming(): Promise<EventDTO[]> {
+    const events = await this.eventRepo.findUpcoming(this.clock.now());
+    return events.map(toEventDTO);
+  }
 
   /**
    * Creates a new event with normalized code (trimmed + uppercased) and category (lowercase).

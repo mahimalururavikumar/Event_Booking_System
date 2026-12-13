@@ -15,6 +15,13 @@ export class FakeEventRepository implements EventRepository {
     return this.events.find((e) => e.code === normalized) ?? null;
   }
 
+  async findUpcoming(now: Date): Promise<EventRecord[]> {
+    return this.events
+      .filter((e) => e.dateTime.getTime() > now.getTime())
+      .sort((a, b) => a.dateTime.getTime() - b.dateTime.getTime())
+      .map((e) => ({ ...e, price: new Prisma.Decimal(e.price) }));
+  }
+
   async create(data: CreateEventInput): Promise<EventRecord> {
     const normalized = data.code.trim().toUpperCase();
     if (this.events.some((e) => e.code === normalized)) {

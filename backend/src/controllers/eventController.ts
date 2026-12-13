@@ -5,6 +5,15 @@ import { CreateEventBody } from '../validators/eventSchemas';
 export class EventController {
   constructor(private readonly eventService: EventService) {}
 
+  listUpcoming = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const events = await this.eventService.listUpcoming();
+      res.status(200).json({ events });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = req.body as CreateEventBody;

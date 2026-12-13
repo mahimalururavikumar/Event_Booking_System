@@ -10,6 +10,7 @@ export function createEventRoutes(eventController: EventController): Router {
 
   router.use(authenticate);
 
+  router.get('/', eventController.listUpcoming);
   router.post('/', requireAdmin, validate({ body: createEventSchema }), eventController.create);
 
   return router;

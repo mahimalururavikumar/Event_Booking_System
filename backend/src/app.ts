@@ -46,7 +46,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', createAuthRoutes(authController));
 
   const eventRepo = new PrismaEventRepository(deps.prisma);
-  const eventService = new EventService(eventRepo);
+  const eventService = new EventService(eventRepo, deps.clock);
   const eventController = new EventController(eventService);
   app.use('/api/events', createEventRoutes(eventController));
 

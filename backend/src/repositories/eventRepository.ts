@@ -24,6 +24,7 @@ export interface CreateEventInput {
 
 export interface EventRepository {
   findByCode(code: string): Promise<EventRecord | null>;
+  findUpcoming(now: Date): Promise<EventRecord[]>;
   create(data: CreateEventInput): Promise<EventRecord>;
 }
 
@@ -44,6 +45,14 @@ export class PrismaEventRepository implements EventRepository {
   async findByCode(code: string): Promise<EventRecord | null> {
     return this.prisma.event.findUnique({
       where: { code: code.trim().toUpperCase() },
+      select: eventSelect,
+    });
+  }
+
+  async findUpcoming(now: Date): Promise<EventRecord[]> {
+    return this.prisma.event.findMany({
+      where: { dateTime: { gt: now } },
+      orderBy: { dateTime: 'asc' },
       select: eventSelect,
     });
   }
