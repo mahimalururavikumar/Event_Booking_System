@@ -151,12 +151,12 @@ describe('Events dashboard, search/filter, and booking', () => {
     const increaseBtn = screen.getByRole('button', { name: /increase tickets/i });
 
     expect(decreaseBtn).toBeDisabled();
-    expect(within(dialog).getByText(/\$25\.50/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/₹25\.50/)).toBeInTheDocument();
 
     await user.click(increaseBtn);
     expect(increaseBtn).toBeDisabled(); // capped at seatsAvailable = 2
     expect(decreaseBtn).toBeEnabled();
-    expect(within(dialog).getByText(/\$51\.00/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/₹51\.00/)).toBeInTheDocument();
 
     // First attempt fails with server error shown in dialog
     await user.click(screen.getByRole('button', { name: /confirm booking/i }));
