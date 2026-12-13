@@ -1,187 +1,185 @@
-# Event Ticket Booking System
+# EventHub: Event Ticket Booking System
 
 [![CI](https://github.com/mahimalururavikumar/Event_Booking_System/actions/workflows/ci.yml/badge.svg)](https://github.com/mahimalururavikumar/Event_Booking_System/actions/workflows/ci.yml)
 
-A full-stack Event Ticket Booking System built with strict Test-Driven Development (Red–Green–Refactor), clean layered architecture (SOLID), transactional PostgreSQL seat management, and a responsive React + Tailwind CSS frontend.
+A full-stack event ticket booking app. Users register, browse and search upcoming events, book tickets and cancel bookings. Admins create, edit and delete events and add seats. It was built test-first, with a layered backend and a transactional booking flow that cannot oversell seats.
 
-## Live Deployment
-- **Frontend:** *(add your Vercel URL after following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))*
-- **Backend API:** *(add your Render URL + `/api/health` after following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))*
+## Live demo
+- **App:** https://event-booking-system-asr8.vercel.app
+- **API health check:** https://event-booking-ap.onrender.com/api/health
+
+> The backend runs on a free Render plan and sleeps when idle. The first request can take up to a minute.
+
+## Demo accounts
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@example.com` | `Incubyte@143` |
+| User | `demo.user@example.com` | `demo@123` |
+
+You can also register your own user from the Register page.
+
+## Screenshots
+
+### Sign in
+![Sign in](docs/screenshots/01-login.png)
+
+### Events dashboard
+![Events dashboard](docs/screenshots/02-events-dashboard.png)
+
+### Book tickets
+![Booking dialog](docs/screenshots/03-book-dialog.png)
+
+### My Bookings
+![My Bookings](docs/screenshots/04-my-bookings.png)
+
+### Admin: create event
+![Admin create event](docs/screenshots/05-admin-create.png)
+
+### Admin: manage events
+![Admin manage events](docs/screenshots/06-admin-manage.png)
 
 ## Features
-- **Authentication & RBAC:** Public user registration (`USER` role enforced) and login returning signed JWTs (`sub`, `role`, `exp`); protected API routes with `authenticate` and `requireAdmin` guards; idempotent CLI admin seeding.
-- **Event Management (Admin):** Create, update (partial or full, excluding `seatsAvailable`), delete (blocked with `409 EVENT_HAS_BOOKINGS` if bookings exist), and atomically add seats (`POST /api/events/:id/add-seats`). Enforces case- and whitespace-insensitive unique event codes (`409 EVENT_CODE_EXISTS`).
-- **Event Discovery & Search:** List upcoming events (`dateTime > now`) sorted ascending, including sold-out events; search by `name`, `venue`, `category`, inclusive date range (`from`/`to`), and inclusive price range (`minPrice`/`maxPrice`).
-- **Ticket Booking & Cancellation:** Transactional booking with conditional seat decrement (`WHERE "seatsAvailable" >= tickets`), PostgreSQL `CHECK ("seatsAvailable" >= 0)` constraint, price-per-ticket snapshot (`Prisma.Decimal`), and injectable `Clock` timestamps. Owners can cancel confirmed bookings before event start (`POST /api/bookings/:id/cancel`) with idempotent seat return (`WHERE status = 'CONFIRMED'`).
-- **Responsive SPA:** Login/register forms, upcoming events dashboard with debounced filters, clamped booking stepper dialog, "My Bookings" page with server-derived `canCancel` controls, and Admin Console.
 
-## Tech Stack
-- **Backend:** Node.js 22, TypeScript (strict), Express 5, Prisma ORM + PostgreSQL, Zod, `bcryptjs`, `jsonwebtoken`, `helmet`, `cors`, Jest + `ts-jest` + Supertest, ESLint + Prettier.
-- **Frontend:** Vite, React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), React Router, Vitest + React Testing Library, `oxlint`.
-- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) with PostgreSQL 16 service container.
+### Users
+- Register and log in (JWT authentication).
+- See upcoming events, and search and filter by name, venue, category, date range and price range.
+- Book tickets with a ticket stepper and a live total price. The **Book** button is disabled when an event is sold out or has started.
+- **My Bookings** page with a **Cancel booking** button only on bookings that can still be cancelled.
 
-## Architecture & Folder Structure
-The backend follows strict dependency-inverted layering (`route -> controller -> service -> repository`):
-- **Routes & Validators:** Express routers + Zod `.strict()` boundary validation.
-- **Controllers:** HTTP request/response translation only.
-- **Services:** All business rules, injecting repository interfaces and `Clock` (never calling `new Date()` directly in business logic).
-- **Repositories:** Prisma queries, error mapping (`P2002`, `P2003`, `P2025`), and atomic `$transaction` updates.
+### Admins
+- Create, edit and delete events (unique event code enforced).
+- Add seats to an event.
+
+## Tech stack
+- **Backend:** Node.js, TypeScript (strict), Express, Prisma, PostgreSQL, Zod, bcryptjs, jsonwebtoken, Jest, Supertest
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, Vitest, React Testing Library
+- **Infrastructure:** GitHub Actions CI, Neon (PostgreSQL), Render (API), Vercel (frontend)
+
+## Highlights
+- **No overselling.** Booking and cancelling run in database transactions with conditional updates, and the database has a `seatsAvailable >= 0` check. Parallel booking tests confirm seats never go negative.
+- **Price snapshot.** Each booking stores the ticket price at the time of booking, so later price changes don't alter old totals. Money uses `DECIMAL(10,2)`, not floating point.
+- **Testable time rules.** An injectable `Clock` makes the "event already started" rules easy to test at their boundaries.
+- **Layered, SOLID backend.** Routes call controllers, controllers call services (all business rules), and services call repositories (database access) through interfaces.
+- **Tests written first.** The git history shows failing tests committed before the implementation. CI runs lint, build, migrations and the full test suite on every push.
+- **Deployed and seeded**, with an idempotent admin seed script.
+
+## Business rules
+
+| Rule | Behaviour |
+| --- | --- |
+| Unique event code | Creating or updating an event with an existing code is rejected (`409 EVENT_CODE_EXISTS`). Codes are trimmed and case-insensitive. |
+| Ticket count | Must be a whole number from 1 up to the seats available. Otherwise rejected with a clear error and seats are unchanged. |
+| No past events | An event that has started cannot be booked (`409 EVENT_ALREADY_STARTED`). |
+| Booking record | Stores user, event, tickets, total price (price at booking x tickets), booking time and status (confirmed or cancelled). |
+| Cancellation | Only the booking's owner, only before the event starts. Seats are returned once, and a booking cannot be cancelled twice. |
+
+## API summary
+Full endpoint reference, schemas and error codes: [docs/API.md](docs/API.md).
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/health` | Public | Database connectivity health check |
+| `POST /api/auth/register` | Public | Register a user |
+| `POST /api/auth/login` | Public | Log in and get a token |
+| `GET /api/events` | Logged in | List upcoming events |
+| `GET /api/events/search` | Logged in | Search by name, venue, category, date range, price range |
+| `POST /api/events` | Admin | Create event |
+| `PUT /api/events/:id` | Admin | Update event |
+| `DELETE /api/events/:id` | Admin | Delete event |
+| `POST /api/events/:id/add-seats` | Admin | Add seats |
+| `POST /api/events/:id/book` | Logged in | Book tickets |
+| `GET /api/bookings/me` | Logged in | My bookings |
+| `POST /api/bookings/:id/cancel` | Owner | Cancel a booking |
+
+## Assumptions
+The PDF did not specify these, so I chose them (recorded in [docs/DECISIONS.md](docs/DECISIONS.md)):
+- Admin accounts are created only by the seed script. Registration always creates a normal user.
+- An event that has bookings cannot be deleted (`409 EVENT_HAS_BOOKINGS`).
+- Lists and search show upcoming events only.
+- Event seats can only change through booking, cancelling and add-seats, not through the edit form.
+
+## Project structure
 
 ```text
 Event_Booking_System/
-├── .github/workflows/ci.yml
 ├── backend/
-│   ├── prisma/                # schema.prisma, migrations/, seed.ts
+│   ├── prisma/                # schema, migrations, admin seed
 │   ├── src/
-│   │   ├── config/            # Zod-validated env.ts
-│   │   ├── controllers/       # authController, eventController, bookingController
-│   │   ├── middleware/        # authenticate, requireAdmin, validate, errorHandler
-│   │   ├── repositories/      # userRepository, eventRepository, bookingRepository
-│   │   ├── routes/            # authRoutes, eventRoutes, bookingRoutes
-│   │   ├── services/          # authService, eventService, bookingService
-│   │   ├── types/             # Express Request augmentation
-│   │   ├── utils/             # clock, errors, jwt, password, prisma
-│   │   ├── validators/        # authSchemas, eventSchemas, bookingSchemas
-│   │   ├── app.ts             # createApp(deps)
-│   │   └── server.ts          # HTTP bootstrap & graceful shutdown
-│   └── tests/
-│       ├── helpers/           # db reset, authHelper, FakeClock, fake repositories
-│       ├── unit/              # service & middleware unit tests
-│       └── integration/       # Supertest suites against real PostgreSQL test DB
-├── frontend/
-│   ├── src/
-│   │   ├── api/               # client, authApi, eventApi, bookingApi
-│   │   ├── components/        # Navbar, EventCard, EventFilters, BookDialog, etc.
-│   │   ├── context/           # AuthContext, authContextStore, useAuth
-│   │   ├── pages/             # LoginPage, RegisterPage, EventsPage, MyBookingsPage, AdminPage
-│   │   ├── utils/             # formatDateTime, formatPrice, datetime-local helpers
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   └── tests/                 # Vitest + React Testing Library suites
-├── docs/
-│   ├── API.md
-│   ├── DECISIONS.md
-│   ├── screenshots/
-│   └── test-report/
-└── prompts/
+│   │   ├── routes/
+│   │   ├── controllers/
+│   │   ├── services/
+│   │   ├── repositories/
+│   │   └── validators/ middleware/ utils/ config/
+│   └── tests/                 # unit + integration (real PostgreSQL)
+├── frontend/src/              # api, components, context, pages, utils
+├── docs/                      # API.md, DECISIONS.md, screenshots, test-report
+├── prompts/                   # AI chat history, as exported
+└── .github/workflows/         # CI
 ```
 
-## API Summary
-Full endpoint specifications, validation rules, error codes, and example payloads are documented in [docs/API.md](docs/API.md).
+## Run locally
+**Prerequisites:** Node.js 20+, PostgreSQL 15+ with two databases (one for development, one for tests).
 
-| Method & Path | Access | Purpose |
-| --- | --- | --- |
-| `GET /api/health` | Public | Database connectivity health check |
-| `POST /api/auth/register` | Public | Register a `USER` account |
-| `POST /api/auth/login` | Public | Authenticate and receive JWT + user |
-| `GET /api/events` | Authenticated | List upcoming events (`dateTime > now`) |
-| `GET /api/events/search` | Authenticated | Search upcoming events with filters |
-| `POST /api/events` | `ADMIN` | Create event (enforces unique code) |
-| `PUT /api/events/:id` | `ADMIN` | Update event details (excluding seats) |
-| `DELETE /api/events/:id` | `ADMIN` | Delete event (blocked if it has bookings) |
-| `POST /api/events/:id/add-seats` | `ADMIN` | Increment `seatsAvailable` |
-| `POST /api/events/:id/book` | Authenticated | Book tickets atomically in a transaction |
-| `GET /api/bookings/me` | Authenticated | List caller's bookings with `canCancel` |
-| `POST /api/bookings/:id/cancel` | Authenticated (owner) | Cancel confirmed booking before start |
-
-## Assumptions
-Recorded in [docs/DECISIONS.md](docs/DECISIONS.md):
-1. **Monetary Representation:** Monetary fields (`price`, `pricePerTicket`, `totalPrice`) use PostgreSQL `DECIMAL(10, 2)` and `Prisma.Decimal` arithmetic to avoid IEEE-754 floating-point drift, serialized as numbers at the JSON boundary.
-2. **Register Payload Shape:** `POST /api/auth/register` returns `{ "user": { id, name, email, role } }` to match `{ "token", "user" }` from `POST /api/auth/login`.
-3. **Admin Provisioning:** `ADMIN` accounts are provisioned exclusively via the idempotent seed script (`npm run seed`) using `ADMIN_EMAIL` and `ADMIN_PASSWORD`; self-registration always assigns `USER`.
-4. **Deleting Booked Events:** `DELETE /api/events/:id` rejects deletion with `409 EVENT_HAS_BOOKINGS` when bookings exist for the event, preserving booking and price-snapshot history.
-
-*(Review and finalize the **Decision** and **Reason** lines in [docs/DECISIONS.md](docs/DECISIONS.md) in your own words if needed.)*
-
-## Local Setup
-
-### Prerequisites
-- Node.js 20+ (tested on Node v22.21.0)
-- PostgreSQL 15+ running locally (configured on port `5433` with databases `event_booking_dev` and `event_booking_test`)
-
-### 1. Backend Setup
-```powershell
+### Backend
+```bash
 cd backend
 npm install
-copy .env.example .env
-# Edit backend/.env with your PostgreSQL credentials (port 5433), JWT_SECRET, and ADMIN_* values
+cp .env.example .env            # on Windows: copy .env.example .env
+# edit .env: DATABASE_URL, DATABASE_URL_TEST, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npx prisma generate
 npx prisma migrate deploy
-npm run seed
-npm run dev
+npm run seed                    # creates the admin user
+npm run dev                     # http://localhost:4000
 ```
-To apply migrations to the PostgreSQL test database (`DATABASE_URL_TEST`):
+
+To apply migrations to the test database (`DATABASE_URL_TEST`):
 ```powershell
 cd backend
 node -e "require('dotenv').config(); require('child_process').execSync('npx prisma migrate deploy', { stdio: 'inherit', env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL_TEST } });"
 ```
 
-### 2. Frontend Setup
-```powershell
+### Frontend
+```bash
 cd frontend
 npm install
-copy .env.example .env
-# Ensure VITE_API_URL=http://localhost:4000/api in frontend/.env
+cp .env.example .env            # on Windows: copy .env.example .env
+# set VITE_API_URL=http://localhost:4000/api
 npm run dev
 ```
 
-### 3. Running Tests & Checks
-```powershell
-# Backend (lint, build, unit + integration tests against event_booking_test with coverage)
-cd backend
-npm run lint
-npm run build
-npm run test:cov
-
-# Frontend (oxlint, TypeScript + Vite build, Vitest + React Testing Library)
-cd frontend
-npm run lint
-npm run build
-npm test
+### Tests
+```bash
+cd backend && npm run test:cov    # unit + integration tests with coverage
+cd frontend && npm test           # component tests
 ```
 
-## Screenshots
-Capture screenshots of the running app into `docs/screenshots/` using these filenames:
-1. `docs/screenshots/01-login.png` — Sign-in / Register page
-2. `docs/screenshots/02-events-dashboard.png` — Upcoming events grid with search/filter bar and status badges
-3. `docs/screenshots/03-book-dialog.png` — Booking confirmation modal with ticket stepper and live total
-4. `docs/screenshots/04-my-bookings.png` — My Bookings list showing `CONFIRMED`/`CANCELLED` badges and `Cancel booking` control
-5. `docs/screenshots/05-admin-console.png` — Admin Console with create form, edit/delete actions, and add-seats controls
+Results from my last run:
 
-![Login Page](docs/screenshots/01-login.png)
-![Events Dashboard](docs/screenshots/02-events-dashboard.png)
-![Book Tickets Dialog](docs/screenshots/03-book-dialog.png)
-![My Bookings](docs/screenshots/04-my-bookings.png)
-![Admin Console](docs/screenshots/05-admin-console.png)
+| Suite | Result |
+| --- | --- |
+| Backend | 18 suites, 96 tests passed, 93.98% statement coverage (100% in `src/services/`) |
+| Frontend | 5 files, 17 tests passed |
 
-## Test Report
-Full saved reports: [docs/test-report/backend-test-report.md](docs/test-report/backend-test-report.md) and [docs/test-report/frontend-test-report.md](docs/test-report/frontend-test-report.md).
-
-### Backend (`npm run test:cov`)
-- **Test Suites:** 18 passed, 18 total (unit + real PostgreSQL integration + concurrency tests)
-- **Tests:** 96 passed, 96 total
-- **Coverage:** **93.98% statements** | **83.09% branches** | **95.23% functions** | **93.92% lines**
-- **`src/services/` coverage:** **100% statements / 100% lines** (threshold >= 90%)
-
-### Frontend (`npm test`)
-- **Lint (`oxlint`):** 0 warnings, 0 errors
-- **Build (`tsc -b && vite build`):** Passed
-- **Test Files:** 5 passed, 5 total (`vitest run`)
-- **Tests:** 16 passed, 16 total
+Saved reports are in [docs/test-report](docs/test-report). CI also runs these on every push.
 
 ## My AI Usage
 
-### Tools Used
-- **Claude:** Drafted the initial `AGENTS.md` task roadmap and engineering rules (`3ce9d20`).
-- **Google Antigravity:** Pair-programmed across backend and frontend tasks (`T0`–`T19`), generating RED tests, layered implementations, CI config, and documentation under `Co-authored-by: Google Antigravity <AI@users.noreply.github.com>`.
+### Tools
+- **Claude (claude.ai):** planning. It helped me turn the assessment PDF into numbered requirements and a task order, draft the working rules in `AGENTS.md`, and guide the deployment.
+- **Google Antigravity (model: Gemini):** code generation inside the repository, one task at a time, following `AGENTS.md`. Every commit it contributed to carries a `Co-authored-by` trailer.
 
-### Summary by Area (from `git log --grep "Co-authored-by"`)
-- **Repo, App Skeleton & CI (`c190b13`..`f984aec`, `3478d4a`):** Backend TypeScript/Jest/ESLint/Prettier setup, Prisma schema + `CHECK` constraint migration, `errorHandler`, `Clock`, and GitHub Actions CI.
-- **Auth & RBAC (`f8a2724`..`0ea2c56`):** User registration, login, JWT signing/verification, `authenticate`/`requireAdmin` middleware, and idempotent admin seed.
-- **Events & Search (`bcdcc15`..`3fee02f`):** Admin event CRUD, unique normalized event-code enforcement (`B1`), upcoming listing, multi-filter search, and atomic `add-seats`.
-- **Bookings & Concurrency Hardening (`ba02537`..`7e7709a`):** Transactional booking with price snapshots, `my bookings` (`canCancel`), transactional cancellation (`B5`), parallel race tests, JSON hardening, and `docs/API.md`.
-- **Frontend SPA (`9571853`..`85f0b0f`):** Vite + React + Tailwind v4 app, auth/routing guards, events dashboard + filters + booking dialog, My Bookings, Admin Console, skeleton loaders, and accessibility/keyboard polish.
-- **Human-authored / manual commits:** Initial repository setup (`9c229ef`), root `README.md` placement (`fb4992c`), local PostgreSQL `.env` configuration, and task progression/rule overrides.
+### How I worked
+- I wrote the process: the task order, TDD rules (failing tests first, then code, then refactor), the architecture, and the requirement checklist.
+- I ran one task at a time, read the output, ran the tests, and answered review questions about each task before moving on.
+- I made the decisions the PDF left open (see [Assumptions](#assumptions)).
+- I set up the Neon database, Render and Vercel deployments, created the admin account and demo data, and tested the live app.
 
 ### Reflection
-<!-- TODO: Write your own reflection paragraphs here in your own words (what worked well, what you verified/adjusted, and lessons learned). -->
+AI made development much easier. It created files, configured TypeScript, ESLint, Jest and Prettier, and wrote repetitive code such as controllers, validators and test setup. That saved a lot of time and let me focus on the business rules (unique event code, ticket limits, past events, cancellation) and on checking that each one matched the PDF.
+
+Working in small TDD tasks helped me: I could see a test fail first and then pass, so I knew each rule really worked.
+
+AI was not always right, and I still had to check its work. For instance, the integration tests shared one database and failed at random when run in parallel until Jest was configured to run them one at a time (`maxWorkers: 1`).
+
+Next time I would write more of the core rules myself first and use AI mainly for review, boilerplate and debugging. I also learned that clear rules for the AI (`AGENTS.md`) and reviewing every task give better results than asking for everything at once.
