@@ -11,6 +11,20 @@ import { ConflictError, NotFoundError } from '../../src/utils/errors';
 
 export class FakeEventRepository implements EventRepository {
   private readonly events: EventRecord[] = [];
+  private bookingChecker: (eventId: string) => boolean = () => false;
+
+  setBookingChecker(checker: (eventId: string) => boolean): void {
+    this.bookingChecker = checker;
+  }
+
+  decrementSeatsIfAvailable(eventId: string, tickets: number): boolean {
+    const event = this.events.find((e) => e.id === eventId);
+    if (!event || event.seatsAvailable < tickets) {
+      return false;
+    }
+    event.seatsAvailable -= tickets;
+    return true;
+  }
 
   async findById(id: string): Promise<EventRecord | null> {
     const found = this.events.find((e) => e.id === id);
@@ -94,6 +108,10 @@ export class FakeEventRepository implements EventRepository {
     };
     this.events[idx] = updated;
     return { ...updated, price: new Prisma.Decimal(updated.price) };
+  }
+
+  async hasBookings(id: string): Promise<boolean> {
+    return this.bookingChecker(id);
   }
 
   async delete(id: string): Promise<void> {

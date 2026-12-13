@@ -141,6 +141,10 @@ export class EventService {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
 
+    if (await this.eventRepo.hasBookings(id)) {
+      throw new ConflictError('Cannot delete event with existing bookings', 'EVENT_HAS_BOOKINGS');
+    }
+
     await this.eventRepo.delete(id);
   }
 

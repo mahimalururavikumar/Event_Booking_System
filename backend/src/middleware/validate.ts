@@ -10,7 +10,7 @@ export interface ValidationSchemas {
 
 const TARGETS = ['params', 'query', 'body'] as const;
 
-export function validate(schemas: ValidationSchemas) {
+export function validate(schemas: ValidationSchemas, errorCode = 'VALIDATION_ERROR') {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const issues: Array<{ location: string; path: string; message: string }> = [];
 
@@ -35,7 +35,7 @@ export function validate(schemas: ValidationSchemas) {
     }
 
     if (issues.length > 0) {
-      next(new ValidationError('Invalid request data', 'VALIDATION_ERROR', issues));
+      next(new ValidationError('Invalid request data', errorCode, issues));
       return;
     }
 
