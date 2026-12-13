@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/authenticate';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { validate } from '../middleware/validate';
 import {
+  addSeatsSchema,
   createEventSchema,
   eventIdParamSchema,
   searchEventsQuerySchema,
@@ -28,6 +29,12 @@ export function createEventRoutes(
     '/:id/book',
     validate({ params: eventIdParamSchema, body: bookTicketsSchema }, 'INVALID_TICKET_COUNT'),
     bookingController.book,
+  );
+  router.post(
+    '/:id/add-seats',
+    requireAdmin,
+    validate({ params: eventIdParamSchema, body: addSeatsSchema }),
+    eventController.addSeats,
   );
   router.put(
     '/:id',

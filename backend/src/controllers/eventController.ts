@@ -1,6 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import { EventService } from '../services/eventService';
-import { CreateEventBody, SearchEventsQuery, UpdateEventBody } from '../validators/eventSchemas';
+import {
+  AddSeatsBody,
+  CreateEventBody,
+  SearchEventsQuery,
+  UpdateEventBody,
+} from '../validators/eventSchemas';
 
 export class EventController {
   constructor(private readonly eventService: EventService) {}
@@ -50,6 +55,17 @@ export class EventController {
       const id = String(req.params.id);
       await this.eventService.delete(id);
       res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  addSeats = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const id = String(req.params.id);
+      const { seats } = req.body as AddSeatsBody;
+      const event = await this.eventService.addSeats(id, seats);
+      res.status(200).json({ event });
     } catch (err) {
       next(err);
     }

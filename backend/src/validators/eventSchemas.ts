@@ -54,6 +54,14 @@ export const eventIdParamSchema = z.object({
   id: z.string().trim().min(1, 'Event ID is required'),
 });
 
+export const addSeatsSchema = z
+  .object({
+    seats: z.number().int('Seats must be a whole number').min(1, 'Seats must be at least 1'),
+  })
+  .strict();
+
+export type AddSeatsBody = z.infer<typeof addSeatsSchema>;
+
 function parseDateFilter(value: string, boundary: 'start' | 'end'): Date | null {
   const trimmed = value.trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {

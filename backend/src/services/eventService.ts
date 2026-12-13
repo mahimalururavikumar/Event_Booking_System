@@ -6,7 +6,7 @@ import {
   UpdateEventInput,
 } from '../repositories/eventRepository';
 import { Clock } from '../utils/clock';
-import { ConflictError, NotFoundError } from '../utils/errors';
+import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 
 export interface CreateEventDto {
   code: string;
@@ -146,6 +146,23 @@ export class EventService {
     }
 
     await this.eventRepo.delete(id);
+  }
+
+  /**
+   * Atomically adds seats to an existing event.
+   */
+  async addSeats(id: string, seats: number): Promise<EventDTO> {
+    if (!Number.isInteger(seats) || seats < 1) {
+      throw new ValidationError('Seats must be a whole number >= 1', 'VALIDATION_ERROR');
+    }
+
+    const existing = await this.eventRepo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    const updated = await this.eventRepo.addSeats(id, seats);
+    return toEventDTO(updated);
   }
 
   /**

@@ -110,6 +110,15 @@ export class FakeEventRepository implements EventRepository {
     return { ...updated, price: new Prisma.Decimal(updated.price) };
   }
 
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    const event = this.events.find((e) => e.id === id);
+    if (!event) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    event.seatsAvailable += seats;
+    return { ...event, price: new Prisma.Decimal(event.price) };
+  }
+
   async hasBookings(id: string): Promise<boolean> {
     return this.bookingChecker(id);
   }
