@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { EventRecord, EventRepository } from '../repositories/eventRepository';
+import { ConflictError } from '../utils/errors';
 
 export interface CreateEventDto {
   code: string;
@@ -47,7 +48,7 @@ export class EventService {
     const venue = input.venue.trim();
     const category = input.category.trim().toLowerCase();
 
-    // TODO (CORE - B1): check code uniqueness via eventRepo.findByCode(code) and throw ConflictError('...', 'EVENT_CODE_EXISTS')
+    await this.ensureUniqueCode(code);
 
     const created = await this.eventRepo.create({
       code,
@@ -60,5 +61,15 @@ export class EventService {
     });
 
     return toEventDTO(created);
+  }
+
+  /**
+   * Ensures no other event uses the normalized code (reusable by create and update).
+   */
+  protected async ensureUniqueCode(code: string, excludeEventId?: string): Promise<void> {
+    const existing = await this.eventRepo.findByCode(code);
+    if (existing && existing.id !== excludeEventId) {
+      throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+    }
   }
 }

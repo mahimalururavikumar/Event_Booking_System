@@ -5,6 +5,7 @@ import {
   EventRecord,
   EventRepository,
 } from '../../src/repositories/eventRepository';
+import { ConflictError } from '../../src/utils/errors';
 
 export class FakeEventRepository implements EventRepository {
   private readonly events: EventRecord[] = [];
@@ -15,9 +16,14 @@ export class FakeEventRepository implements EventRepository {
   }
 
   async create(data: CreateEventInput): Promise<EventRecord> {
+    const normalized = data.code.trim().toUpperCase();
+    if (this.events.some((e) => e.code === normalized)) {
+      throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+    }
+
     const record: EventRecord = {
       id: crypto.randomUUID(),
-      code: data.code,
+      code: normalized,
       name: data.name,
       venue: data.venue,
       category: data.category,

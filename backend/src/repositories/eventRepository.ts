@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
+import { ConflictError } from '../utils/errors';
 
 export interface EventRecord {
   id: string;
@@ -48,18 +49,24 @@ export class PrismaEventRepository implements EventRepository {
   }
 
   async create(data: CreateEventInput): Promise<EventRecord> {
-    // TODO (CORE - B1): map Prisma unique-constraint error (P2002) on code to 409 EVENT_CODE_EXISTS
-    return this.prisma.event.create({
-      data: {
-        code: data.code,
-        name: data.name,
-        venue: data.venue,
-        category: data.category,
-        dateTime: data.dateTime,
-        price: data.price,
-        seatsAvailable: data.seatsAvailable,
-      },
-      select: eventSelect,
-    });
+    try {
+      return await this.prisma.event.create({
+        data: {
+          code: data.code,
+          name: data.name,
+          venue: data.venue,
+          category: data.category,
+          dateTime: data.dateTime,
+          price: data.price,
+          seatsAvailable: data.seatsAvailable,
+        },
+        select: eventSelect,
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+      }
+      throw err;
+    }
   }
 }
