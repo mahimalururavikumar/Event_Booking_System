@@ -143,4 +143,87 @@ describe('EventService', () => {
       expect(upcoming).toEqual([]);
     });
   });
+
+  describe('search', () => {
+    async function seedSearchEvents(eventService: EventService) {
+      await eventService.create({
+        code: 'PAST-ROCK',
+        name: 'Past Rock Show',
+        venue: 'City Arena',
+        category: 'concert',
+        dateTime: '2026-12-20T11:00:00.000Z',
+        price: 50,
+        seatsAvailable: 10,
+      });
+      await eventService.create({
+        code: 'ROCK-1',
+        name: 'Midnight Rock Fest',
+        venue: 'Grand Arena',
+        category: 'concert',
+        dateTime: '2026-12-22T18:00:00.000Z',
+        price: 50,
+        seatsAvailable: 100,
+      });
+      await eventService.create({
+        code: 'TECH-1',
+        name: 'Cloud Conf',
+        venue: 'Grand Hall',
+        category: 'conference',
+        dateTime: '2026-12-25T09:00:00.000Z',
+        price: 150,
+        seatsAvailable: 200,
+      });
+      await eventService.create({
+        code: 'JAZZ-1',
+        name: 'Smooth Jazz Night',
+        venue: 'Blue Note Club',
+        category: 'concert',
+        dateTime: '2026-12-28T20:00:00.000Z',
+        price: 75,
+        seatsAvailable: 40,
+      });
+    }
+
+    it('filters by name, venue, category, inclusive date range, and inclusive price range', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-20T12:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+      await seedSearchEvents(eventService);
+
+      const byName = await eventService.search({ name: 'rock' });
+      expect(byName.map((e) => e.code)).toEqual(['ROCK-1']);
+
+      const byVenue = await eventService.search({ venue: 'grand' });
+      expect(byVenue.map((e) => e.code)).toEqual(['ROCK-1', 'TECH-1']);
+
+      const byCategory = await eventService.search({ category: 'CONCERT' });
+      expect(byCategory.map((e) => e.code)).toEqual(['ROCK-1', 'JAZZ-1']);
+
+      const byDateRange = await eventService.search({
+        from: new Date('2026-12-22T18:00:00.000Z'),
+        to: new Date('2026-12-25T09:00:00.000Z'),
+      });
+      expect(byDateRange.map((e) => e.code)).toEqual(['ROCK-1', 'TECH-1']);
+
+      const byPriceRange = await eventService.search({ minPrice: 50, maxPrice: 75 });
+      expect(byPriceRange.map((e) => e.code)).toEqual(['ROCK-1', 'JAZZ-1']);
+
+      const combined = await eventService.search({
+        venue: 'grand',
+        category: 'concert',
+        maxPrice: 50,
+      });
+      expect(combined.map((e) => e.code)).toEqual(['ROCK-1']);
+    });
+
+    it('returns an empty array when no events match', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-20T12:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+      await seedSearchEvents(eventService);
+
+      const results = await eventService.search({ category: 'theatre' });
+      expect(results).toEqual([]);
+    });
+  });
 });
