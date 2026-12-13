@@ -272,4 +272,27 @@ describe('EventService', () => {
       });
     });
   });
+
+  describe('delete', () => {
+    it('deletes an existing event by id', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      const created = await eventService.create({ ...baseInput, code: 'DEL-1' });
+      await eventService.delete(created.id);
+
+      expect(eventRepo.getAll()).toHaveLength(0);
+    });
+
+    it('throws NotFoundError when deleting an unknown event id', async () => {
+      const eventRepo = new FakeEventRepository();
+      const clock = new FakeClock('2026-12-01T10:00:00.000Z');
+      const eventService = new EventService(eventRepo, clock);
+
+      await expect(eventService.delete('missing-id')).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    });
+  });
 });
