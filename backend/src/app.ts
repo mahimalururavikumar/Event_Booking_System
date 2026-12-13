@@ -16,6 +16,7 @@ import { createEventRoutes } from './routes/eventRoutes';
 import { PrismaBookingRepository } from './repositories/bookingRepository';
 import { BookingService } from './services/bookingService';
 import { BookingController } from './controllers/bookingController';
+import { createBookingRoutes } from './routes/bookingRoutes';
 
 export interface AppDeps {
   prisma: PrismaClient;
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps): Express {
   const bookingController = new BookingController(bookingService);
 
   app.use('/api/events', createEventRoutes(eventController, bookingController));
+  app.use('/api/bookings', createBookingRoutes(bookingController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

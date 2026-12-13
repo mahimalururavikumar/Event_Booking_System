@@ -13,6 +13,18 @@ export interface BookingRecord {
   cancelledAt: Date | null;
 }
 
+export interface BookingEventSummary {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  dateTime: Date;
+}
+
+export interface BookingWithEventRecord extends BookingRecord {
+  event: BookingEventSummary;
+}
+
 export interface CreateBookingInput {
   userId: string;
   eventId: string;
@@ -24,6 +36,7 @@ export interface CreateBookingInput {
 
 export interface BookingRepository {
   createBookingAndDecrementSeats(data: CreateBookingInput): Promise<BookingRecord>;
+  findByUserIdWithEvent(userId: string): Promise<BookingWithEventRecord[]>;
 }
 
 const bookingSelect = {
@@ -66,6 +79,25 @@ export class PrismaBookingRepository implements BookingRepository {
         },
         select: bookingSelect,
       });
+    });
+  }
+
+  async findByUserIdWithEvent(userId: string): Promise<BookingWithEventRecord[]> {
+    return this.prisma.booking.findMany({
+      where: { userId },
+      orderBy: [{ bookedAt: 'desc' }, { id: 'desc' }],
+      select: {
+        ...bookingSelect,
+        event: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            venue: true,
+            dateTime: true,
+          },
+        },
+      },
     });
   }
 }

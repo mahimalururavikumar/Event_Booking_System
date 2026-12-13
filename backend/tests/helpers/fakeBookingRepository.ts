@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import {
   BookingRecord,
   BookingRepository,
+  BookingWithEventRecord,
   CreateBookingInput,
 } from '../../src/repositories/bookingRepository';
 import { ValidationError } from '../../src/utils/errors';
@@ -37,6 +38,40 @@ export class FakeBookingRepository implements BookingRepository {
       pricePerTicket: new Prisma.Decimal(record.pricePerTicket),
       totalPrice: new Prisma.Decimal(record.totalPrice),
     };
+  }
+
+  async findByUserIdWithEvent(userId: string): Promise<BookingWithEventRecord[]> {
+    const mine = this.bookings
+      .filter((b) => b.userId === userId)
+      .sort((a, b) => b.bookedAt.getTime() - a.bookedAt.getTime());
+
+    const results: BookingWithEventRecord[] = [];
+    for (const b of mine) {
+      const event = await this.eventRepo.findById(b.eventId);
+      if (event) {
+        results.push({
+          ...b,
+          pricePerTicket: new Prisma.Decimal(b.pricePerTicket),
+          totalPrice: new Prisma.Decimal(b.totalPrice),
+          event: {
+            id: event.id,
+            code: event.code,
+            name: event.name,
+            venue: event.venue,
+            dateTime: new Date(event.dateTime),
+          },
+        });
+      }
+    }
+    return results;
+  }
+
+  markCancelled(bookingId: string, cancelledAt: Date): void {
+    const booking = this.bookings.find((b) => b.id === bookingId);
+    if (booking) {
+      booking.status = 'CANCELLED';
+      booking.cancelledAt = new Date(cancelledAt);
+    }
   }
 
   hasBookingsForEvent(eventId: string): boolean {

@@ -16,4 +16,14 @@ export class BookingController {
       next(err);
     }
   };
+
+  listMyBookings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const bookings = await this.bookingService.listMyBookings(userId);
+      res.status(200).json({ bookings });
+    } catch (err) {
+      next(err);
+    }
+  };
 }

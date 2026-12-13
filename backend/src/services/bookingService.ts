@@ -16,6 +16,23 @@ export interface BookingDTO {
   cancelledAt: string | null;
 }
 
+export interface BookingEventSummaryDTO {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  dateTime: string;
+}
+
+export interface MyBookingDTO extends BookingDTO {
+  canCancel: boolean;
+  event: BookingEventSummaryDTO;
+}
+
+export function canCancelBooking(status: BookingStatus, eventDateTime: Date, now: Date): boolean {
+  return status === 'CONFIRMED' && eventDateTime.getTime() > now.getTime();
+}
+
 export function toBookingDTO(record: BookingRecord): BookingDTO {
   return {
     id: record.id,
@@ -73,5 +90,25 @@ export class BookingService {
     });
 
     return toBookingDTO(booking);
+  }
+
+  /**
+   * Lists the caller's bookings newest-first with event summary and derived canCancel flag.
+   */
+  async listMyBookings(userId: string): Promise<MyBookingDTO[]> {
+    const now = this.clock.now();
+    const rows = await this.bookingRepo.findByUserIdWithEvent(userId);
+
+    return rows.map((row) => ({
+      ...toBookingDTO(row),
+      canCancel: canCancelBooking(row.status, row.event.dateTime, now),
+      event: {
+        id: row.event.id,
+        code: row.event.code,
+        name: row.event.name,
+        venue: row.event.venue,
+        dateTime: row.event.dateTime.toISOString(),
+      },
+    }));
   }
 }
