@@ -5,7 +5,8 @@
 A full-stack Event Ticket Booking System built with strict Test-Driven Development (Red–Green–Refactor), clean layered architecture (SOLID), transactional PostgreSQL seat management, and a responsive React + Tailwind CSS frontend.
 
 ## Live Deployment
-- **Status:** Local development only (optional deployment guide in T20; add live frontend/API URLs here if deployed).
+- **Frontend:** *(add your Vercel URL after following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))*
+- **Backend API:** *(add your Render URL + `/api/health` after following [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))*
 
 ## Features
 - **Authentication & RBAC:** Public user registration (`USER` role enforced) and login returning signed JWTs (`sub`, `role`, `exp`); protected API routes with `authenticate` and `requireAdmin` guards; idempotent CLI admin seeding.
