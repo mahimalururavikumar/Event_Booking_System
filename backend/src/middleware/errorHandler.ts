@@ -5,12 +5,31 @@ export function notFoundHandler(_req: Request, _res: Response, next: NextFunctio
   next(new NotFoundError('Route not found'));
 }
 
+function isMalformedJsonError(err: unknown): boolean {
+  return (
+    err instanceof SyntaxError &&
+    'status' in err &&
+    (err as { status?: unknown }).status === 400 &&
+    'body' in err
+  );
+}
+
 export function errorHandler(
   err: unknown,
   _req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
+  if (isMalformedJsonError(err)) {
+    res.status(400).json({
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Malformed JSON request body',
+      },
+    });
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: {

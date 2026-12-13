@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client';
-import { ConflictError } from '../utils/errors';
+import { ConflictError, NotFoundError } from '../utils/errors';
 
 export interface EventRecord {
   id: string;
@@ -60,9 +60,17 @@ const eventSelect = {
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  private handleUniqueCodeError(err: unknown): never {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+  private handlePersistenceError(err: unknown): never {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2002') {
+        throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+      }
+      if (err.code === 'P2003') {
+        throw new ConflictError('Cannot delete event with existing bookings', 'EVENT_HAS_BOOKINGS');
+      }
+      if (err.code === 'P2025') {
+        throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+      }
     }
     throw err;
   }
@@ -136,7 +144,7 @@ export class PrismaEventRepository implements EventRepository {
         select: eventSelect,
       });
     } catch (err) {
-      this.handleUniqueCodeError(err);
+      this.handlePersistenceError(err);
     }
   }
 
@@ -148,16 +156,20 @@ export class PrismaEventRepository implements EventRepository {
         select: eventSelect,
       });
     } catch (err) {
-      this.handleUniqueCodeError(err);
+      this.handlePersistenceError(err);
     }
   }
 
   async addSeats(id: string, seats: number): Promise<EventRecord> {
-    return this.prisma.event.update({
-      where: { id },
-      data: { seatsAvailable: { increment: seats } },
-      select: eventSelect,
-    });
+    try {
+      return await this.prisma.event.update({
+        where: { id },
+        data: { seatsAvailable: { increment: seats } },
+        select: eventSelect,
+      });
+    } catch (err) {
+      this.handlePersistenceError(err);
+    }
   }
 
   async hasBookings(id: string): Promise<boolean> {
@@ -169,10 +181,7 @@ export class PrismaEventRepository implements EventRepository {
     try {
       await this.prisma.event.delete({ where: { id } });
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
-        throw new ConflictError('Cannot delete event with existing bookings', 'EVENT_HAS_BOOKINGS');
-      }
-      throw err;
+      this.handlePersistenceError(err);
     }
   }
 }
