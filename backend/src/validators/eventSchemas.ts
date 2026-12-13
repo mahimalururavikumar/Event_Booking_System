@@ -1,32 +1,36 @@
 import { z } from 'zod';
 
+const updatableEventFields = {
+  code: z
+    .string()
+    .trim()
+    .min(1, 'Event code is required')
+    .max(50, 'Event code must be at most 50 characters'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Event name is required')
+    .max(200, 'Event name must be at most 200 characters'),
+  venue: z
+    .string()
+    .trim()
+    .min(1, 'Venue is required')
+    .max(200, 'Venue must be at most 200 characters'),
+  category: z
+    .string()
+    .trim()
+    .min(1, 'Category is required')
+    .max(50, 'Category must be at most 50 characters'),
+  dateTime: z.iso.datetime({
+    offset: true,
+    message: 'dateTime must be a valid ISO-8601 date-time with timezone',
+  }),
+  price: z.number().finite().min(0, 'Price must be 0 or greater'),
+};
+
 export const createEventSchema = z
   .object({
-    code: z
-      .string()
-      .trim()
-      .min(1, 'Event code is required')
-      .max(50, 'Event code must be at most 50 characters'),
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Event name is required')
-      .max(200, 'Event name must be at most 200 characters'),
-    venue: z
-      .string()
-      .trim()
-      .min(1, 'Venue is required')
-      .max(200, 'Venue must be at most 200 characters'),
-    category: z
-      .string()
-      .trim()
-      .min(1, 'Category is required')
-      .max(50, 'Category must be at most 50 characters'),
-    dateTime: z.iso.datetime({
-      offset: true,
-      message: 'dateTime must be a valid ISO-8601 date-time with timezone',
-    }),
-    price: z.number().finite().min(0, 'Price must be 0 or greater'),
+    ...updatableEventFields,
     seatsAvailable: z
       .number()
       .int('seatsAvailable must be an integer')
@@ -35,6 +39,20 @@ export const createEventSchema = z
   .strict();
 
 export type CreateEventBody = z.infer<typeof createEventSchema>;
+
+export const updateEventSchema = z
+  .object(updatableEventFields)
+  .partial()
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided',
+  });
+
+export type UpdateEventBody = z.infer<typeof updateEventSchema>;
+
+export const eventIdParamSchema = z.object({
+  id: z.string().trim().min(1, 'Event ID is required'),
+});
 
 function parseDateFilter(value: string, boundary: 'start' | 'end'): Date | null {
   const trimmed = value.trim();

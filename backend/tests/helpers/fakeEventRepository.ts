@@ -5,11 +5,17 @@ import {
   EventRecord,
   EventRepository,
   EventSearchFilters,
+  UpdateEventInput,
 } from '../../src/repositories/eventRepository';
-import { ConflictError } from '../../src/utils/errors';
+import { ConflictError, NotFoundError } from '../../src/utils/errors';
 
 export class FakeEventRepository implements EventRepository {
   private readonly events: EventRecord[] = [];
+
+  async findById(id: string): Promise<EventRecord | null> {
+    const found = this.events.find((e) => e.id === id);
+    return found ? { ...found, price: new Prisma.Decimal(found.price) } : null;
+  }
 
   async findByCode(code: string): Promise<EventRecord | null> {
     const normalized = code.trim().toUpperCase();
@@ -65,6 +71,29 @@ export class FakeEventRepository implements EventRepository {
     };
     this.events.push(record);
     return { ...record, price: new Prisma.Decimal(record.price) };
+  }
+
+  async update(id: string, data: UpdateEventInput): Promise<EventRecord> {
+    const idx = this.events.findIndex((e) => e.id === id);
+    if (idx === -1) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    const current = this.events[idx];
+    const nextCode = data.code !== undefined ? data.code.trim().toUpperCase() : current.code;
+    if (this.events.some((e) => e.id !== id && e.code === nextCode)) {
+      throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+    }
+
+    const updated: EventRecord = {
+      ...current,
+      ...data,
+      code: nextCode,
+      dateTime: data.dateTime ? new Date(data.dateTime) : current.dateTime,
+      price: data.price !== undefined ? new Prisma.Decimal(data.price) : current.price,
+    };
+    this.events[idx] = updated;
+    return { ...updated, price: new Prisma.Decimal(updated.price) };
   }
 
   getAll(): EventRecord[] {

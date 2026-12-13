@@ -1,7 +1,12 @@
 import { Prisma } from '@prisma/client';
-import { EventRecord, EventRepository, EventSearchFilters } from '../repositories/eventRepository';
+import {
+  EventRecord,
+  EventRepository,
+  EventSearchFilters,
+  UpdateEventInput,
+} from '../repositories/eventRepository';
 import { Clock } from '../utils/clock';
-import { ConflictError } from '../utils/errors';
+import { ConflictError, NotFoundError } from '../utils/errors';
 
 export interface CreateEventDto {
   code: string;
@@ -12,6 +17,8 @@ export interface CreateEventDto {
   price: number;
   seatsAvailable: number;
 }
+
+export type UpdateEventDto = Partial<Omit<CreateEventDto, 'seatsAvailable'>>;
 
 export interface EventDTO {
   id: string;
@@ -87,6 +94,42 @@ export class EventService {
     });
 
     return toEventDTO(created);
+  }
+
+  /**
+   * Partially or fully updates an event's editable details without modifying seatsAvailable.
+   */
+  async update(id: string, input: UpdateEventDto): Promise<EventDTO> {
+    const existing = await this.eventRepo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    const updateData: UpdateEventInput = {};
+
+    if (input.code !== undefined) {
+      const code = input.code.trim().toUpperCase();
+      await this.ensureUniqueCode(code, id);
+      updateData.code = code;
+    }
+    if (input.name !== undefined) {
+      updateData.name = input.name.trim();
+    }
+    if (input.venue !== undefined) {
+      updateData.venue = input.venue.trim();
+    }
+    if (input.category !== undefined) {
+      updateData.category = input.category.trim().toLowerCase();
+    }
+    if (input.dateTime !== undefined) {
+      updateData.dateTime = new Date(input.dateTime);
+    }
+    if (input.price !== undefined) {
+      updateData.price = new Prisma.Decimal(input.price);
+    }
+
+    const updated = await this.eventRepo.update(id, updateData);
+    return toEventDTO(updated);
   }
 
   /**

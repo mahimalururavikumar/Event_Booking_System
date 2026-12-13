@@ -22,6 +22,8 @@ export interface CreateEventInput {
   seatsAvailable: number;
 }
 
+export type UpdateEventInput = Partial<Omit<CreateEventInput, 'seatsAvailable'>>;
+
 export interface EventSearchFilters {
   name?: string;
   venue?: string;
@@ -33,10 +35,12 @@ export interface EventSearchFilters {
 }
 
 export interface EventRepository {
+  findById(id: string): Promise<EventRecord | null>;
   findByCode(code: string): Promise<EventRecord | null>;
   findUpcoming(now: Date): Promise<EventRecord[]>;
   search(filters: EventSearchFilters, now: Date): Promise<EventRecord[]>;
   create(data: CreateEventInput): Promise<EventRecord>;
+  update(id: string, data: UpdateEventInput): Promise<EventRecord>;
 }
 
 const eventSelect = {
@@ -52,6 +56,20 @@ const eventSelect = {
 
 export class PrismaEventRepository implements EventRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  private handleUniqueCodeError(err: unknown): never {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
+    }
+    throw err;
+  }
+
+  async findById(id: string): Promise<EventRecord | null> {
+    return this.prisma.event.findUnique({
+      where: { id },
+      select: eventSelect,
+    });
+  }
 
   async findByCode(code: string): Promise<EventRecord | null> {
     return this.prisma.event.findUnique({
@@ -115,10 +133,19 @@ export class PrismaEventRepository implements EventRepository {
         select: eventSelect,
       });
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        throw new ConflictError('Event code already exists', 'EVENT_CODE_EXISTS');
-      }
-      throw err;
+      this.handleUniqueCodeError(err);
+    }
+  }
+
+  async update(id: string, data: UpdateEventInput): Promise<EventRecord> {
+    try {
+      return await this.prisma.event.update({
+        where: { id },
+        data,
+        select: eventSelect,
+      });
+    } catch (err) {
+      this.handleUniqueCodeError(err);
     }
   }
 }
